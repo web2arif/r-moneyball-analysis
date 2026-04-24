@@ -1,0 +1,193 @@
+---
+title: "Moneyball"
+author: "Arif Mohammad"
+date: "2023-11-24"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r library, include=FALSE}
+
+
+library(Lahman)
+library(eurostat)
+library(kableExtra)
+library(lubridate)
+library(ggplot2)
+library(tidyverse)
+library(dplyr)
+library(readr)
+library(ggplot2)
+library(RColorBrewer)
+library(ggmap)
+library(maps)
+library(scales)
+library(viridis)
+library(sf)
+library(ggthemes)
+library(ggrepel)
+library(gt)
+
+```
+
+```{r}
+
+data("LahmanData")
+data("Teams")
+data("Fielding")
+data("People")
+data("Batting")
+
+```
+
+## Oakland Athletics {.tabset}
+
+
+### Presentation
+
+![](1.png){width=30%}
+
+<div id="left-aligned-table" style="float: left;">
+
+```{r, include=FALSE}
+
+Table <- Teams %>% 
+  filter(between(yearID, 1968, 2018)) %>% 
+  select("franchID","name") %>% 
+  distinct() %>% 
+  arrange(franchID)
+  
+
+```
+
+```{r, include=FALSE}
+
+
+
+Table <- Teams %>% 
+  filter(between(yearID, 2001, 2002)) %>% 
+  select("teamID","G","W","L","R","RA") %>% 
+  distinct(teamID, .keep_all = TRUE) %>% 
+  arrange(teamID)
+
+Table1 <- Table %>% 
+  mutate("W-L" = W-L, "W.P" = round((W/G)*100,2)) %>% 
+  mutate("R-RA" = R-RA) %>% 
+  mutate("Est.W%" = paste(round((R^2/(R^2+RA^2))*100,2),"%")) %>% 
+  mutate("Revised Est.W%" = paste(round((R^1.81/(R^1.81 + RA^1.81))*100,2),"%"))
+
+
+
+```
+
+```{r, echo=FALSE}
+
+p <- ggplot(Table1, aes(x = R-RA, y = W.P))+
+  geom_point()+
+  geom_smooth(color = "blue", se = FALSE)+
+  theme(panel.background = element_rect(fill = "lightblue"),
+         panel.grid.major.x = element_blank(),
+        panel.grid.minor = element_blank())+
+  labs(title = "Wins Percentage according to the Runs scored compared to Runs allowed",
+       y = "W %")
+  
+
+p
+
+```
+
+```{r, include=FALSE}
+
+Table2 <- Fielding %>% 
+  select(1:13)
+
+Table3 <- People %>% 
+  select("nameLast","nameFirst","playerID")
+
+Table4 <- merge(x = Table3, y = Table2)
+
+Table5 <- Table4 %>% 
+  filter(yearID == 2001 & teamID == "OAK") %>% 
+  arrange(desc(G)) %>% 
+  slice(1:6)
+
+Table6 <- Table5 %>% 
+  relocate(playerID, .after = nameFirst)
+
+```
+
+```{r, include=FALSE}
+
+Table7 <- Table4 %>% 
+  filter(between(yearID,2001,2002), teamID == "OAK") %>%
+  arrange(desc(G))
+
+```
+
+```{r, echo=FALSE}
+
+# Table for Calculating the Total Bases and attaching that column as TB
+Table7 <- Batting %>% 
+  filter(yearID == 2001) %>%
+  mutate("TB" = ((H + X2B) + (2 * X3B) + (3 * HR)))
+
+#Runs Created Formula
+Table8 <- Table7 %>%   
+  mutate("Runs_created" = round(((H + BB - CS)*(TB + (0.7 * SB)))/(AB + BB +CS),2)) 
+ 
+# Creating 
+Table9 <- People %>% 
+  select("playerID","nameGiven")
+
+Table10 <- merge(x = Table9, y = Table8, by = "playerID") %>% 
+   arrange(desc(Runs_created)) %>% 
+  slice(1:10) %>% 
+  select("nameGiven","Runs_created")
+
+Table10 %>% 
+  kbl(caption = "Summary", booktabs = F, latex_options = "scale_down", font_size = 20) %>% 
+  kable_paper(full_width = F) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#257B98")
+```
+
+```{r, echo=FALSE}
+
+# Table for 2001 all players with "Stolen base" version of runs created
+
+Table11 <- Table7 %>%   
+  mutate("Runs_created_SB" = round(((H + BB - CS)*(TB + (0.55 * SB)))/(AB + BB),2)) 
+ 
+Table12 <- merge(x = Table9, y = Table11, by = "playerID") %>% 
+   arrange(desc(Runs_created_SB)) %>% 
+  slice(1:10) %>% 
+  select("nameGiven","Runs_created_SB")
+
+Table12 %>% 
+  kbl(caption = "Summary", booktabs = F, latex_options = "scale_down", font_size = 20) %>% 
+  kable_paper(full_width = F) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#257B98")
+```
+
+```{r, echo=FALSE}
+
+# Table for 2001 all players with "Technical" version of runs created
+
+Table13 <- Table7 %>%   
+  mutate("Runs_created_TE" = round((((H + BB - CS + HBP + GIDP)*(TB + (0.26 * (BB - IBB + HBP)))) + (0.52 * (SH + SF + SB)))/(AB + BB),2)) 
+ 
+Table14 <- merge(x = Table9, y = Table13, by = "playerID") %>% 
+   arrange(desc(Runs_created_TE)) %>% 
+  slice(2:11) %>% 
+  select("nameGiven","Runs_created_TE")
+
+Table14 %>% 
+  kbl(caption = "Summary", booktabs = F, latex_options = "scale_down", font_size = 20) %>% 
+  kable_paper(full_width = F) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#257B98")
+```
+
+
+
